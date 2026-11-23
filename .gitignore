@@ -1,0 +1,13 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Java / Maven
+target/
+*.jar
+
+# Node / React
+node_modules/
+dist/
+.env
