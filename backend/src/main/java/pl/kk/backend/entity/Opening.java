@@ -28,6 +28,9 @@ public class Opening {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(nullable = false, length = 10)
+    private String playerColor;
+
     @OneToMany(mappedBy = "opening", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OpeningVariant> variants = new ArrayList<>();
 }

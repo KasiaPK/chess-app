@@ -21,15 +21,46 @@ public class OpeningController {
     @GetMapping
     public List<Opening> getOpenings(
             @RequestParam(required = false) String name,
-            @RequestParam(required = false) String firstMove
+            @RequestParam(required = false) String firstMove,
+            @RequestParam(required = false) String variantName
     ) {
+        List<Opening> openings = openingRepository.findAll();
+
         if (name != null && !name.isBlank()) {
-            return openingRepository.findByNameContainingIgnoreCase(name);
+            String lowerName = name.toLowerCase();
+            openings = openings.stream()
+                    .filter(o -> o.getName().toLowerCase().contains(lowerName))
+                    .toList();
         }
+
         if (firstMove != null && !firstMove.isBlank()) {
-            return openingRepository.findByFirstMove(firstMove);
+            openings = openings.stream()
+                    .filter(o -> o.getFirstMove().equalsIgnoreCase(firstMove))
+                    .toList();
         }
-        return openingRepository.findAll();
+
+        if (variantName != null && !variantName.isBlank()) {
+            String lowerVariant = variantName.toLowerCase();
+            openings = openings.stream()
+                    .map(o -> {
+                        List<OpeningVariant> matchingVariants = o.getVariants().stream()
+                                .filter(v -> v.getVariantName().toLowerCase().contains(lowerVariant))
+                                .toList();
+                        return Opening.builder()
+                                .id(o.getId())
+                                .name(o.getName())
+                                .ecoCode(o.getEcoCode())
+                                .firstMove(o.getFirstMove())
+                                .playerColor(o.getPlayerColor())
+                                .description(o.getDescription())
+                                .variants(matchingVariants)
+                                .build();
+                    })
+                    .filter(o -> !o.getVariants().isEmpty())
+                    .toList();
+        }
+
+        return openings;
     }
 
     @GetMapping("/{id}")

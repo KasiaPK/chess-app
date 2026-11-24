@@ -51,6 +51,7 @@ public class DataSeeder implements CommandLineRunner {
                     .name("Partia Włoska")
                     .ecoCode("C50")
                     .firstMove("e4")
+                    .playerColor("white")
                     .description("Jeden z najstarszych i najbardziej klasycznych debiutów otwartych, skupiający się na szybkiej kontroli centrum i ataku na słaby punkt f7.")
                     .build();
 
@@ -77,6 +78,7 @@ public class DataSeeder implements CommandLineRunner {
                     .name("Obrona Sycylijska")
                     .ecoCode("B20")
                     .firstMove("e4")
+                    .playerColor("black")
                     .description("Najpopularniejsza i najbardziej agresywna odpowiedź czarnych na 1. e4, prowadząca do asymetrycznej walki.")
                     .build();
 
@@ -95,6 +97,7 @@ public class DataSeeder implements CommandLineRunner {
                     .name("Gambit Hetmański")
                     .ecoCode("D06")
                     .firstMove("d4")
+                    .playerColor("white")
                     .description("Klasyczny debiut zamknięty, w którym białe oferują piona c4 w zamian za silną kontrolę nad centrum.")
                     .build();
 
