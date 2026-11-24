@@ -2,6 +2,7 @@ package pl.kk.backend.seeder;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import pl.kk.backend.entity.Opening;
 import pl.kk.backend.entity.OpeningVariant;
@@ -18,6 +19,7 @@ public class DataSeeder implements CommandLineRunner {
 
     private final OpeningRepository openingRepository;
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) {
@@ -25,7 +27,7 @@ public class DataSeeder implements CommandLineRunner {
             User testUser1 = User.builder()
                     .username("Magnus_Fan")
                     .email("magnus@chess.pl")
-                    .password("haslo123")
+                    .password(passwordEncoder.encode("haslo123"))
                     .score(450)
                     .dailyStreak(5)
                     .lastActiveDate(LocalDate.now())
@@ -34,7 +36,7 @@ public class DataSeeder implements CommandLineRunner {
             User testUser2 = User.builder()
                     .username("SzachowyMistrz")
                     .email("mistrz@chess.pl")
-                    .password("haslo123")
+                    .password(passwordEncoder.encode("haslo123"))
                     .score(320)
                     .dailyStreak(2)
                     .lastActiveDate(LocalDate.now().minusDays(1))

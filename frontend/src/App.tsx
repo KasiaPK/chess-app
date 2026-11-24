@@ -1,41 +1,58 @@
 import { useEffect, useState } from 'react';
-import { Flame, Trophy, Award } from 'lucide-react';
+import { Flame, Trophy, Award, LogOut } from 'lucide-react';
 import { openingService } from './services/openingService';
 import { gamificationService } from './services/gamificationService';
 import type { Opening, OpeningVariant, UserProfile } from './types/chess';
 import { OpeningBoard } from './components/OpeningBoard';
-
-const CURRENT_USER_ID = 2;
+import { AuthForm } from './components/AuthForm';
 
 function App() {
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
+    const saved = localStorage.getItem('chess_user');
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [activeTab, setActiveTab] = useState<'openings' | 'leaderboard'>('openings');
   const [openings, setOpenings] = useState<Opening[]>([]);
   const [selectedVariant, setSelectedVariant] = useState<OpeningVariant | null>(null);
   const [searchName, setSearchName] = useState('');
   const [searchVariant, setSearchVariant] = useState('');
   const [firstMoveFilter, setFirstMoveFilter] = useState('');
-
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
 
   useEffect(() => {
-    loadUserAndLeaderboard();
-  }, []);
+    if (currentUser) {
+      refreshUserAndLeaderboard(currentUser.id);
+    }
+  }, [currentUser?.id]);
 
   useEffect(() => {
-    loadOpenings();
-  }, [searchName, searchVariant, firstMoveFilter]);
+    if (currentUser) {
+      loadOpenings();
+    }
+  }, [searchName, searchVariant, firstMoveFilter, currentUser?.id]);
 
-  const loadUserAndLeaderboard = async () => {
+  const handleAuthSuccess = (user: UserProfile) => {
+    setCurrentUser(user);
+    localStorage.setItem('chess_user', JSON.stringify(user));
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('chess_user');
+  };
+
+  const refreshUserAndLeaderboard = async (userId: number) => {
     try {
       const [user, board] = await Promise.all([
-        gamificationService.getUserProfile(CURRENT_USER_ID),
+        gamificationService.getUserProfile(userId),
         gamificationService.getLeaderboard(),
       ]);
       setCurrentUser(user);
+      localStorage.setItem('chess_user', JSON.stringify(user));
       setLeaderboard(board);
     } catch (error) {
-      console.error('Błąd pobierania danych grywalizacji:', error);
+      console.error('Błąd odświeżania danych użytkownika:', error);
     }
   };
 
@@ -59,15 +76,21 @@ function App() {
   };
 
   const handleTrainingCompleted = async (variantId: number) => {
+    if (!currentUser) return;
     try {
-      const updatedUser = await gamificationService.completeTraining(CURRENT_USER_ID, variantId);
+      const updatedUser = await gamificationService.completeTraining(currentUser.id, variantId);
       setCurrentUser(updatedUser);
+      localStorage.setItem('chess_user', JSON.stringify(updatedUser));
       const updatedBoard = await gamificationService.getLeaderboard();
       setLeaderboard(updatedBoard);
     } catch (error) {
       console.error('Błąd zapisu postępu:', error);
     }
   };
+
+  if (!currentUser) {
+    return <AuthForm onSuccess={handleAuthSuccess} />;
+  }
 
   return (
     <div style={{ maxWidth: '1150px', margin: '0 auto', padding: '24px', fontFamily: 'sans-serif' }}>
@@ -97,23 +120,27 @@ function App() {
           </nav>
         </div>
 
-        {/* Widżet statystyk użytkownika (Punkty + Daily Streak) */}
-        {currentUser && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', background: '#1f2937', padding: '8px 16px', borderRadius: '8px', border: '1px solid #374151' }}>
-            <span style={{ fontWeight: 'bold', color: '#e5e7eb' }}>👤 {currentUser.username}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#fbbf24', fontWeight: 'bold' }}>
-              <Award size={18} /> {currentUser.score} pkt
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#f97316', fontWeight: 'bold' }} title="Codzienna aktywność (Daily Streak)">
-              <Flame size={18} fill="#f97316" /> {currentUser.dailyStreak} dni
-            </span>
-          </div>
-        )}
+        {/* Widżet statystyk użytkownika + przycisk wylogowania */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', background: '#1f2937', padding: '8px 16px', borderRadius: '8px', border: '1px solid #374151' }}>
+          <span style={{ fontWeight: 'bold', color: '#e5e7eb' }}>👤 {currentUser.username}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#fbbf24', fontWeight: 'bold' }}>
+            <Award size={18} /> {currentUser.score} pkt
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#f97316', fontWeight: 'bold' }} title="Codzienna aktywność (Daily Streak)">
+            <Flame size={18} fill="#f97316" /> {currentUser.dailyStreak} dni
+          </span>
+          <button
+            onClick={handleLogout}
+            title="Wyloguj się"
+            style={{ background: '#374151', color: '#e5e7eb', border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+          >
+            <LogOut size={16} /> Wyloguj
+          </button>
+        </div>
       </header>
 
       {activeTab === 'openings' ? (
         <>
-          {/* Pasek filtrów */}
           <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
             <input
               type="text"
@@ -140,7 +167,6 @@ function App() {
             </select>
           </div>
 
-          {/* Główny układ: lista + szachownica */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', alignItems: 'start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {openings.map((opening) => (
@@ -212,11 +238,11 @@ function App() {
                   key={user.id}
                   style={{
                     borderBottom: '1px solid #333',
-                    background: user.id === currentUser?.id ? 'rgba(37, 99, 235, 0.2)' : 'transparent',
+                    background: user.id === currentUser.id ? 'rgba(37, 99, 235, 0.2)' : 'transparent',
                   }}
                 >
                   <td style={{ padding: '12px', fontWeight: 'bold' }}>#{index + 1}</td>
-                  <td style={{ padding: '12px' }}>{user.username} {user.id === currentUser?.id && '(Ty)'}</td>
+                  <td style={{ padding: '12px' }}>{user.username} {user.id === currentUser.id && '(Ty)'}</td>
                   <td style={{ padding: '12px', color: '#f97316' }}>🔥 {user.dailyStreak} dni</td>
                   <td style={{ padding: '12px', fontWeight: 'bold', color: '#fbbf24' }}>{user.score} pkt</td>
                 </tr>
