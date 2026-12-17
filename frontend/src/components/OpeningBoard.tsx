@@ -8,9 +8,17 @@ interface OpeningBoardProps {
   variant: OpeningVariant;
   orientation: 'white' | 'black';
   onTrainingCompleted: (variantId: number) => void;
+  colorBlindMode?: boolean;
+  darkMode?: boolean;
 }
 
-export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: OpeningBoardProps) => {
+export const OpeningBoard = ({
+  variant,
+  orientation,
+  onTrainingCompleted,
+  colorBlindMode = false,
+  darkMode = true,
+}: OpeningBoardProps) => {
   const [mode, setMode] = useState<'study' | 'train'>('study');
   const [movesHistory, setMovesHistory] = useState<string[]>([]);
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(0);
@@ -114,18 +122,34 @@ export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: Open
     }
   };
 
+  // Paleta kolorów dla daltonistów (niebiesko-kremowa o wysokim kontraście zamiast czerwono-zielonej/brązowej)
+  const darkSquareStyle = colorBlindMode ? { backgroundColor: '#2b5c8f' } : { backgroundColor: '#b58863' };
+  const lightSquareStyle = colorBlindMode ? { backgroundColor: '#f0f4f8' } : { backgroundColor: '#f0d9b5' };
+
+  const getFeedbackColors = (type: 'info' | 'success' | 'error') => {
+    if (colorBlindMode) {
+      if (type === 'success') return { bg: '#0369a1', border: '2px solid #bae6fd' };
+      if (type === 'error') return { bg: '#b45309', border: '2px dashed #fde68a' };
+      return { bg: '#1e3a8a', border: '2px solid #93c5fd' };
+    }
+    if (type === 'success') return { bg: '#14532d', border: 'none' };
+    if (type === 'error') return { bg: '#7f1d1d', border: 'none' };
+    return { bg: '#1e3a8a', border: 'none' };
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', width: '100%' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
         <h3 style={{ margin: 0 }}>{variant.variantName} ({variant.difficulty})</h3>
 
-        {/* Przełącznik trybu Nauka / Trening */}
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             onClick={() => setMode('study')}
             style={{
               display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', cursor: 'pointer',
-              background: mode === 'study' ? '#2563eb' : '#374151', color: '#fff', border: 'none', borderRadius: '6px'
+              background: mode === 'study' ? '#2563eb' : (darkMode ? '#374151' : '#e5e7eb'),
+              color: mode === 'study' ? '#fff' : (darkMode ? '#fff' : '#111'),
+              border: 'none', borderRadius: '6px', fontWeight: 500
             }}
           >
             <BookOpen size={16} /> Nauka
@@ -134,7 +158,9 @@ export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: Open
             onClick={() => setMode('train')}
             style={{
               display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', cursor: 'pointer',
-              background: mode === 'train' ? '#16a34a' : '#374151', color: '#fff', border: 'none', borderRadius: '6px'
+              background: mode === 'train' ? (colorBlindMode ? '#0284c7' : '#16a34a') : (darkMode ? '#374151' : '#e5e7eb'),
+              color: mode === 'train' ? '#fff' : (darkMode ? '#fff' : '#111'),
+              border: 'none', borderRadius: '6px', fontWeight: 500
             }}
           >
             <Target size={16} /> Trening
@@ -142,18 +168,19 @@ export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: Open
         </div>
       </div>
 
-      {/* Komunikat zwrotny w trybie treningu */}
       {mode === 'train' && feedback && (
         <div
           style={{
             width: '100%',
+            boxSizing: 'border-box',
             padding: '10px 14px',
             borderRadius: '6px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             fontSize: '14px',
-            background: feedback.type === 'success' ? '#14532d' : feedback.type === 'error' ? '#7f1d1d' : '#1e3a8a',
+            background: getFeedbackColors(feedback.type).bg,
+            border: getFeedbackColors(feedback.type).border,
             color: '#fff',
           }}
         >
@@ -163,21 +190,23 @@ export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: Open
         </div>
       )}
 
-      <div style={{ width: '420px', maxWidth: '100%' }}>
+      {/* Responsywny kontener szachownicy */}
+      <div style={{ width: '100%', maxWidth: '420px' }}>
         <Chessboard
           options={{
             position: fen,
             allowDragging: mode === 'train' && !isCompleted,
             boardOrientation: orientation,
             onPieceDrop: handlePieceDrop,
+            darkSquareStyle,
+            lightSquareStyle,
           }}
         />
       </div>
 
-      {/* Kontrolki w zależności od wybranego trybu */}
       {mode === 'study' ? (
         <>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
             <button onClick={() => goToMove(0)} disabled={currentMoveIndex === 0} title="Resetuj">
               <RotateCcw size={18} />
             </button>
@@ -189,12 +218,12 @@ export const OpeningBoard = ({ variant, orientation, onTrainingCompleted }: Open
               Następny <ChevronRight size={18} />
             </button>
           </div>
-          <p style={{ fontFamily: 'monospace', background: '#f4f4f4', padding: '8px 12px', borderRadius: '6px', color: '#111' }}>
+          <p style={{ fontFamily: 'monospace', background: darkMode ? '#f4f4f4' : '#e5e7eb', padding: '8px 12px', borderRadius: '6px', color: '#111', wordBreak: 'break-word', textAlign: 'center' }}>
             {variant.pgnMoves}
           </p>
         </>
       ) : (
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           <span>Postęp zadania: <strong>{currentMoveIndex} / {movesHistory.length}</strong></span>
           <button
             onClick={() => startTraining(movesHistory)}
