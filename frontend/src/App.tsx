@@ -8,6 +8,7 @@ import { OpeningBoard } from './components/OpeningBoard';
 import { MiniBoardPreview } from './components/MiniBoardPreview';
 import { AuthForm } from './components/AuthForm';
 import { FriendsTab } from './components/FriendsTab';
+import './App.css';
 
 function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -50,7 +51,7 @@ function App() {
 
     const updateTimer = () => {
       const lostTime = new Date(currentUser.lastLifeLostAt!).getTime();
-      const targetTime = lostTime + 30 * 60 * 1000; // +30 minut
+      const targetTime = lostTime + 30 * 60 * 1000;
       const diffMs = targetTime - Date.now();
 
       if (diffMs <= 0) {
@@ -171,113 +172,122 @@ function App() {
   const borderColor = darkMode ? '#3f3f46' : '#cbd5e1';
   const mutedText = darkMode ? '#a1a1aa' : '#475569';
   const inputBg = darkMode ? '#18181b' : '#ffffff';
-  const inputColor = darkMode ? '#f4f4f5' : '#0f172a';
+  const textColor = darkMode ? '#f4f4f5' : '#0f172a';
 
   const selectedOrientation =
     openings.find((o) => o.variants.some((v) => v.id === selectedVariant?.id))?.playerColor || 'white';
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 20px', fontFamily: 'sans-serif' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px', borderBottom: `1px solid ${borderColor}`, paddingBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-          <h1 style={{ margin: 0, fontSize: '24px' }}>♟️ Akademia Debiutów</h1>
-          <nav style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setActiveTab('theory')}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
-                background: activeTab === 'theory' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
-                color: activeTab === 'theory' ? '#fff' : inputColor
-              }}
-            >
-              <BookOpen size={16} /> Baza Teorii
-            </button>
-            <button
-              onClick={() => setActiveTab('training')}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
-                background: activeTab === 'training' ? (colorBlindMode ? '#0284c7' : '#16a34a') : (darkMode ? '#374151' : '#e2e8f0'),
-                color: activeTab === 'training' ? '#fff' : inputColor
-              }}
-            >
-              <Target size={16} /> Strefa Treningu
-            </button>
-            <button
-              onClick={() => setActiveTab('friends')}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
-                background: activeTab === 'friends' ? '#ea580c' : (darkMode ? '#374151' : '#e2e8f0'),
-                color: activeTab === 'friends' ? '#fff' : inputColor
-              }}
-            >
-              <Users size={16} /> Znajomi
-            </button>
-            <button
-              onClick={() => setActiveTab('leaderboard')}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
-                background: activeTab === 'leaderboard' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
-                color: activeTab === 'leaderboard' ? '#fff' : inputColor
-              }}
-            >
-              <Trophy size={16} /> Ranking
-            </button>
-          </nav>
-        </div>
+    <div className="app-container" style={{ color: textColor }}>
+      <header className="app-header" style={{ borderBottom: `1px solid ${borderColor}` }}>
+        <div className="header-top-row">
+          <h1 style={{ margin: 0, fontSize: '24px', color: textColor }}>
+            ♟️ Akademia Debiutów
+          </h1>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            title="Przełącz motyw jasny/ciemny"
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', borderRadius: '6px',
-              border: `1px solid ${borderColor}`, background: cardBg, color: inputColor, cursor: 'pointer', fontSize: '13px'
-            }}
-          >
-            {darkMode ? <><Sun size={16} color="#fbbf24" /> Jasny</> : <><Moon size={16} /> Ciemny</>}
-          </button>
-
-          <button
-            onClick={() => setColorBlindMode(!colorBlindMode)}
-            title="Wysoki kontrast i przyjazne kolory dla daltonistów"
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', borderRadius: '6px',
-              border: colorBlindMode ? '2px solid #0284c7' : `1px solid ${borderColor}`,
-              background: colorBlindMode ? '#0369a1' : cardBg,
-              color: colorBlindMode ? '#fff' : inputColor, cursor: 'pointer', fontSize: '13px', fontWeight: colorBlindMode ? 'bold' : 'normal'
-            }}
-          >
-            <Eye size={16} /> {colorBlindMode ? 'Daltoniści: WŁ.' : 'Daltoniści'}
-          </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: cardBg, padding: '6px 12px', borderRadius: '8px', border: `1px solid ${borderColor}`, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 'bold' }}>👤 {currentUser.username}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ef4444', fontWeight: 'bold' }}
-              title="Życia (regeneracja: +1 co 30 min)">
-              <Heart size={18} fill={currentUser.lives > 0 ? '#ef4444' : 'none'} /> {currentUser.lives}/5 {currentUser.lives < 5 && nextLifeTimer && (
-                <span style={{ fontSize: '12px', color: mutedText, fontWeight: 'normal' }}>
-                  ({nextLifeTimer})
-                </span>
-              )}
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: darkMode ? '#fbbf24' : '#d97706', fontWeight: 'bold' }}>
-              <Award size={18} /> {currentUser.score} pkt
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ea580c', fontWeight: 'bold' }} title="Codzienna aktywność (Daily Streak)">
-              <Flame size={18} fill="#ea580c" /> {currentUser.dailyStreak} dni
-            </span>
+          <div className="header-actions">
             <button
-              onClick={handleLogout}
-              title="Wyloguj się"
-              style={{ background: darkMode ? '#374151' : '#e2e8f0', color: inputColor, border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              onClick={() => setDarkMode(!darkMode)}
+              title={darkMode ? 'Przełącz na tryb jasny' : 'Przełącz na tryb ciemny'}
+              aria-label={darkMode ? 'Przełącz na tryb jasny' : 'Przełącz na tryb ciemny'}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                width: '38px', height: '38px', borderRadius: '6px',
+                border: `1px solid ${borderColor}`, background: cardBg, color: textColor, cursor: 'pointer'
+              }}
             >
-              <LogOut size={16} />
+              {darkMode ? <Sun size={18} color="#fbbf24" /> : <Moon size={18} />}
             </button>
+
+            <button
+              onClick={() => setColorBlindMode(!colorBlindMode)}
+              title={colorBlindMode ? 'Tryb dla daltonistów: WŁ.' : 'Włącz tryb dla daltonistów'}
+              aria-label="Tryb dla daltonistów"
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                width: '38px', height: '38px', borderRadius: '6px',
+                border: colorBlindMode ? '2px solid #0284c7' : `1px solid ${borderColor}`,
+                background: colorBlindMode ? '#0369a1' : cardBg,
+                color: colorBlindMode ? '#fff' : textColor, cursor: 'pointer'
+              }}
+            >
+              <Eye size={18} />
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: cardBg, padding: '6px 12px', borderRadius: '8px', border: `1px solid ${borderColor}`, flexWrap: 'wrap', color: textColor }}>
+              <span style={{ fontWeight: 'bold' }}>👤 {currentUser.username}</span>
+              <span
+                style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ef4444', fontWeight: 'bold' }}
+                title="Życia (regeneracja: +1 co 30 min)"
+              >
+                <Heart size={18} fill={currentUser.lives > 0 ? '#ef4444' : 'none'} /> {currentUser.lives}/5
+                {currentUser.lives < 5 && nextLifeTimer && (
+                  <span style={{ fontSize: '12px', color: mutedText, fontWeight: 'normal' }}>
+                    ({nextLifeTimer})
+                  </span>
+                )}
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: darkMode ? '#fbbf24' : '#d97706', fontWeight: 'bold' }}>
+                <Award size={18} /> {currentUser.score} pkt
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ea580c', fontWeight: 'bold' }} title="Codzienna aktywność (Daily Streak)">
+                <Flame size={18} fill="#ea580c" /> {currentUser.dailyStreak} dni
+              </span>
+              <button
+                onClick={handleLogout}
+                title="Wyloguj się"
+                style={{ background: darkMode ? '#374151' : '#e2e8f0', color: textColor, border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
           </div>
         </div>
+
+        <nav className="header-nav">
+          <button
+            onClick={() => setActiveTab('theory')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+              background: activeTab === 'theory' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
+              color: activeTab === 'theory' ? '#fff' : textColor
+            }}
+          >
+            <BookOpen size={16} /> Baza Teorii
+          </button>
+          <button
+            onClick={() => setActiveTab('training')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+              background: activeTab === 'training' ? (colorBlindMode ? '#0284c7' : '#16a34a') : (darkMode ? '#374151' : '#e2e8f0'),
+              color: activeTab === 'training' ? '#fff' : textColor
+            }}
+          >
+            <Target size={16} /> Strefa Treningu
+          </button>
+          <button
+            onClick={() => setActiveTab('friends')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+              background: activeTab === 'friends' ? '#ea580c' : (darkMode ? '#374151' : '#e2e8f0'),
+              color: activeTab === 'friends' ? '#fff' : textColor
+            }}
+          >
+            <Users size={16} /> Znajomi
+          </button>
+          <button
+            onClick={() => setActiveTab('leaderboard')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+              background: activeTab === 'leaderboard' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
+              color: activeTab === 'leaderboard' ? '#fff' : textColor
+            }}
+          >
+            <Trophy size={16} /> Ranking
+          </button>
+        </nav>
       </header>
 
-      {/* Baner z powiadomieniami o zaczepkach */}
       {pokes.length > 0 && (
         <div style={{
           background: '#7c2d12', border: '1px solid #ea580c', color: '#fff',
@@ -307,19 +317,19 @@ function App() {
             placeholder="Szukaj debiutu..."
             value={searchName}
             onChange={(e) => setSearchName(e.target.value)}
-            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: textColor }}
           />
           <input
             type="text"
             placeholder="Szukaj wariantu..."
             value={searchVariant}
             onChange={(e) => setSearchVariant(e.target.value)}
-            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: textColor }}
           />
           <select
             value={firstMoveFilter}
             onChange={(e) => setFirstMoveFilter(e.target.value)}
-            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: textColor }}
           >
             <option value="">Wszystkie ruchy</option>
             <option value="e4">1. e4</option>
@@ -329,7 +339,7 @@ function App() {
           <select
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value)}
-            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: textColor }}
           >
             <option value="">Wszystkie poziomy</option>
             <option value="BEGINNER">BEGINNER (Łatwy)</option>
@@ -340,12 +350,12 @@ function App() {
       )}
 
       {activeTab === 'theory' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div className="main-grid">
+          <div className="list-panel">
             {openings.map((opening) => (
-              <div key={opening.id} style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '16px' }}>
+              <div key={opening.id} style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '16px', color: textColor }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0, fontSize: '20px' }}>{opening.name}</h2>
+                  <h2 style={{ margin: 0, fontSize: '20px', color: textColor }}>{opening.name}</h2>
                   <span style={{ background: darkMode ? '#3f3f46' : '#e2e8f0', color: darkMode ? '#f4f4f5' : '#1e293b', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
                     {opening.ecoCode}
                   </span>
@@ -368,6 +378,7 @@ function App() {
                           cursor: 'pointer',
                           border: isSelected ? '2px solid #2563eb' : `1px solid ${borderColor}`,
                           background: isSelected ? (darkMode ? '#1e3a8a33' : '#eff6ff') : (darkMode ? '#18181b' : '#f8fafc'),
+                          color: textColor,
                         }}
                       >
                         <MiniBoardPreview
@@ -377,7 +388,7 @@ function App() {
                           colorBlindMode={colorBlindMode}
                         />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{variant.variantName}</div>
+                          <div style={{ fontWeight: 'bold', fontSize: '15px', color: textColor }}>{variant.variantName}</div>
                           <div style={{ fontSize: '12px', color: mutedText, marginTop: '4px' }}>
                             Poziom: {variant.difficulty} • Kliknij, aby zobaczyć analizę
                           </div>
@@ -390,7 +401,7 @@ function App() {
             ))}
           </div>
 
-          <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px' }}>
+          <div className="board-panel" style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px', color: textColor }}>
             {selectedVariant ? (
               <OpeningBoard
                 variant={selectedVariant}
@@ -400,16 +411,16 @@ function App() {
                 darkMode={darkMode}
               />
             ) : (
-              <p style={{ color: mutedText }}>Wybierz wariant z listy po lewej stronie, aby zobaczyć analizę.</p>
+              <p style={{ color: mutedText }}>Wybierz wariant z listy, aby zobaczyć analizę.</p>
             )}
           </div>
         </div>
       )}
 
       {activeTab === 'training' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <h2 style={{ margin: '0 0 8px 0', fontSize: '18px' }}>🎯 Wybierz zadanie (max 3 punktowane/dzień):</h2>
+        <div className="main-grid">
+          <div className="list-panel">
+            <h2 style={{ margin: '0 0 8px 0', fontSize: '18px', color: textColor }}>🎯 Wybierz zadanie (max 3 punktowane/dzień):</h2>
             {openings.map((opening) =>
               opening.variants.map((variant) => {
                 const isSelected = selectedVariant?.id === variant.id;
@@ -430,11 +441,11 @@ function App() {
                       textAlign: 'left',
                       border: isSelected ? `2px solid ${colorBlindMode ? '#0284c7' : '#16a34a'}` : `1px solid ${borderColor}`,
                       background: isSelected ? (darkMode ? '#14532d44' : '#f0fdf4') : cardBg,
-                      color: inputColor,
+                      color: textColor,
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{variant.variantName}</div>
+                      <div style={{ fontWeight: 'bold', fontSize: '15px', color: textColor }}>{variant.variantName}</div>
                       <div style={{ fontSize: '12px', color: mutedText, marginTop: '2px' }}>
                         {opening.name} ({opening.ecoCode}) • {variant.difficulty}
                       </div>
@@ -453,7 +464,7 @@ function App() {
             )}
           </div>
 
-          <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px' }}>
+          <div className="board-panel" style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px', color: textColor }}>
             {selectedVariant ? (
               <OpeningBoard
                 variant={selectedVariant}
@@ -467,7 +478,7 @@ function App() {
                 darkMode={darkMode}
               />
             ) : (
-              <p style={{ color: mutedText }}>Wybierz zadanie z listy po lewej stronie, aby rozpocząć trening.</p>
+              <p style={{ color: mutedText }}>Wybierz zadanie z listy, aby rozpocząć trening.</p>
             )}
           </div>
         </div>
@@ -481,41 +492,44 @@ function App() {
           borderColor={borderColor}
           mutedText={mutedText}
           inputBg={inputBg}
-          inputColor={inputColor}
+          inputColor={textColor}
         />
       )}
 
       {activeTab === 'leaderboard' && (
-        <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '24px', maxWidth: '700px', margin: '0 auto', overflowX: 'auto' }}>
-          <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px', maxWidth: '720px', margin: '0 auto', color: textColor }}>
+          <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '10px', color: textColor }}>
             <Trophy color="#fbbf24" /> Ranking Graczy
           </h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ borderBottom: `1px solid ${borderColor}`, color: mutedText }}>
-                <th style={{ padding: '12px' }}>Miejsce</th>
-                <th style={{ padding: '12px' }}>Gracz</th>
-                <th style={{ padding: '12px' }}>Daily Streak</th>
-                <th style={{ padding: '12px' }}>Punkty</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leaderboard.map((user, index) => (
-                <tr
-                  key={user.id}
-                  style={{
-                    borderBottom: `1px solid ${borderColor}`,
-                    background: user.id === currentUser.id ? 'rgba(37, 99, 235, 0.15)' : 'transparent',
-                  }}
-                >
-                  <td style={{ padding: '12px', fontWeight: 'bold' }}>#{index + 1}</td>
-                  <td style={{ padding: '12px' }}>{user.username} {user.id === currentUser.id && '(Ty)'}</td>
-                  <td style={{ padding: '12px', color: '#ea580c' }}>🔥 {user.dailyStreak} dni</td>
-                  <td style={{ padding: '12px', fontWeight: 'bold', color: darkMode ? '#fbbf24' : '#d97706' }}>{user.score} pkt</td>
+          <div className="table-scroll">
+            <table className="leaderboard-table">
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${borderColor}`, color: mutedText }}>
+                  <th>Miejsce</th>
+                  <th>Gracz</th>
+                  <th>Daily Streak</th>
+                  <th>Punkty</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {leaderboard.map((user, index) => (
+                  <tr
+                    key={user.id}
+                    style={{
+                      borderBottom: `1px solid ${borderColor}`,
+                      background: user.id === currentUser.id ? 'rgba(37, 99, 235, 0.15)' : 'transparent',
+                      color: textColor,
+                    }}
+                  >
+                    <td style={{ fontWeight: 'bold' }}>#{index + 1}</td>
+                    <td>{user.username} {user.id === currentUser.id && '(Ty)'}</td>
+                    <td style={{ color: '#ea580c' }}>🔥 {user.dailyStreak} dni</td>
+                    <td style={{ fontWeight: 'bold', color: darkMode ? '#fbbf24' : '#d97706' }}>{user.score} pkt</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
