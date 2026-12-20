@@ -1,9 +1,10 @@
 package pl.kk.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDate;
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
@@ -33,4 +34,10 @@ public class User {
     private int dailyStreak = 0;
 
     private LocalDate lastActiveDate;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private int lives = 5;
+
+    private LocalDateTime lastLifeLostAt;
 }

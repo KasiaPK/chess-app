@@ -20,4 +20,16 @@ export const gamificationService = {
     });
     return response.data;
   },
+
+  loseLife: async (userId: number): Promise<UserProfile> => {
+    const response = await axios.post<UserProfile>(`${API_URL}/lose-life`, null, {
+      params: { userId },
+    });
+    return response.data;
+  },
+
+  getTodayCompletions: async (userId: number): Promise<Record<number, number>> => {
+    const response = await axios.get<Record<number, number>>(`${API_URL}/today-completions/${userId}`);
+    return response.data;
+  },
 };

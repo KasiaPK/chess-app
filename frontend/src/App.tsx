@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Flame, Trophy, Award, LogOut, Sun, Moon, Eye } from 'lucide-react';
+import { Flame, Trophy, Award, LogOut, Sun, Moon, Eye, BookOpen, Target, Heart, Users, BellRing } from 'lucide-react';
 import { openingService } from './services/openingService';
 import { gamificationService } from './services/gamificationService';
+import { socialService, type PokeNotification } from './services/socialService';
 import type { Opening, OpeningVariant, UserProfile } from './types/chess';
 import { OpeningBoard } from './components/OpeningBoard';
+import { MiniBoardPreview } from './components/MiniBoardPreview';
 import { AuthForm } from './components/AuthForm';
+import { FriendsTab } from './components/FriendsTab';
 
 function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -12,11 +15,10 @@ function App() {
     return saved ? JSON.parse(saved) : null;
   });
 
-  // Ustawienia UI: tryb ciemny/jasny oraz tryb dla daltonistów
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [colorBlindMode, setColorBlindMode] = useState<boolean>(false);
 
-  const [activeTab, setActiveTab] = useState<'openings' | 'leaderboard'>('openings');
+  const [activeTab, setActiveTab] = useState<'theory' | 'training' | 'friends' | 'leaderboard'>('theory');
   const [openings, setOpenings] = useState<Opening[]>([]);
   const [selectedVariant, setSelectedVariant] = useState<OpeningVariant | null>(null);
   const [searchName, setSearchName] = useState('');
@@ -24,8 +26,10 @@ function App() {
   const [firstMoveFilter, setFirstMoveFilter] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState('');
   const [leaderboard, setLeaderboard] = useState<UserProfile[]>([]);
+  const [todayCompletions, setTodayCompletions] = useState<Record<number, number>>({});
+  const [nextLifeTimer, setNextLifeTimer] = useState<string | null>(null);
+  const [pokes, setPokes] = useState<PokeNotification[]>([]);
 
-  // Globalne tło strony dopasowane do motywu
   useEffect(() => {
     document.body.style.backgroundColor = darkMode ? '#18181b' : '#f8fafc';
     document.body.style.color = darkMode ? '#f4f4f5' : '#0f172a';
@@ -37,6 +41,36 @@ function App() {
       refreshUserAndLeaderboard(currentUser.id);
     }
   }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.lives >= 5 || !currentUser.lastLifeLostAt) {
+      setNextLifeTimer(null);
+      return;
+    }
+
+    const updateTimer = () => {
+      const lostTime = new Date(currentUser.lastLifeLostAt!).getTime();
+      const targetTime = lostTime + 30 * 60 * 1000; // +30 minut
+      const diffMs = targetTime - Date.now();
+
+      if (diffMs <= 0) {
+        setNextLifeTimer('00:00');
+        refreshUserAndLeaderboard(currentUser.id);
+        return;
+      }
+
+      const totalSeconds = Math.floor(diffMs / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      setNextLifeTimer(
+        `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+      );
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [currentUser?.lives, currentUser?.lastLifeLostAt, currentUser?.id]);
 
   useEffect(() => {
     if (currentUser) {
@@ -56,13 +90,17 @@ function App() {
 
   const refreshUserAndLeaderboard = async (userId: number) => {
     try {
-      const [user, board] = await Promise.all([
+      const [user, board, completions, unreadPokes] = await Promise.all([
         gamificationService.getUserProfile(userId),
         gamificationService.getLeaderboard(),
+        gamificationService.getTodayCompletions(userId),
+        socialService.getUnreadPokes(userId),
       ]);
       setCurrentUser(user);
       localStorage.setItem('chess_user', JSON.stringify(user));
       setLeaderboard(board);
+      setTodayCompletions(completions);
+      setPokes(unreadPokes);
     } catch (error) {
       console.error('Błąd odświeżania danych użytkownika:', error);
     }
@@ -72,7 +110,6 @@ function App() {
     try {
       const data = await openingService.getAllOpenings(searchName, firstMoveFilter, searchVariant);
 
-      // Filtrowanie po poziomie trudności wariantu
       const filteredData = difficultyFilter
         ? data
             .map((o) => ({
@@ -104,10 +141,25 @@ function App() {
       const updatedUser = await gamificationService.completeTraining(currentUser.id, variantId);
       setCurrentUser(updatedUser);
       localStorage.setItem('chess_user', JSON.stringify(updatedUser));
-      const updatedBoard = await gamificationService.getLeaderboard();
+      const [updatedBoard, updatedCompletions] = await Promise.all([
+        gamificationService.getLeaderboard(),
+        gamificationService.getTodayCompletions(currentUser.id),
+      ]);
       setLeaderboard(updatedBoard);
+      setTodayCompletions(updatedCompletions);
     } catch (error) {
       console.error('Błąd zapisu postępu:', error);
+    }
+  };
+
+  const handleMistake = async () => {
+    if (!currentUser) return;
+    try {
+      const updatedUser = await gamificationService.loseLife(currentUser.id);
+      setCurrentUser(updatedUser);
+      localStorage.setItem('chess_user', JSON.stringify(updatedUser));
+    } catch (error) {
+      console.error('Błąd aktualizacji żyć:', error);
     }
   };
 
@@ -115,29 +167,50 @@ function App() {
     return <AuthForm onSuccess={handleAuthSuccess} />;
   }
 
-  // Zmienne stylów dla trybu ciemnego / jasnego
   const cardBg = darkMode ? '#27272a' : '#ffffff';
   const borderColor = darkMode ? '#3f3f46' : '#cbd5e1';
   const mutedText = darkMode ? '#a1a1aa' : '#475569';
   const inputBg = darkMode ? '#18181b' : '#ffffff';
   const inputColor = darkMode ? '#f4f4f5' : '#0f172a';
 
+  const selectedOrientation =
+    openings.find((o) => o.variants.some((v) => v.id === selectedVariant?.id))?.playerColor || 'white';
+
   return (
-    <div style={{ maxWidth: '1180px', margin: '0 auto', padding: '16px 20px', fontFamily: 'sans-serif' }}>
-      {/* Górny pasek nawigacji, dostępności i grywalizacji */}
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 20px', fontFamily: 'sans-serif' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px', borderBottom: `1px solid ${borderColor}`, paddingBottom: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           <h1 style={{ margin: 0, fontSize: '24px' }}>♟️ Akademia Debiutów</h1>
-          <nav style={{ display: 'flex', gap: '8px' }}>
+          <nav style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
-              onClick={() => setActiveTab('openings')}
+              onClick={() => setActiveTab('theory')}
               style={{
-                padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
-                background: activeTab === 'openings' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
-                color: activeTab === 'openings' ? '#fff' : inputColor
+                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+                background: activeTab === 'theory' ? '#2563eb' : (darkMode ? '#374151' : '#e2e8f0'),
+                color: activeTab === 'theory' ? '#fff' : inputColor
               }}
             >
-              Baza Debiutów
+              <BookOpen size={16} /> Baza Teorii
+            </button>
+            <button
+              onClick={() => setActiveTab('training')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+                background: activeTab === 'training' ? (colorBlindMode ? '#0284c7' : '#16a34a') : (darkMode ? '#374151' : '#e2e8f0'),
+                color: activeTab === 'training' ? '#fff' : inputColor
+              }}
+            >
+              <Target size={16} /> Strefa Treningu
+            </button>
+            <button
+              onClick={() => setActiveTab('friends')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', cursor: 'pointer', borderRadius: '6px', border: 'none', fontWeight: 'bold',
+                background: activeTab === 'friends' ? '#ea580c' : (darkMode ? '#374151' : '#e2e8f0'),
+                color: activeTab === 'friends' ? '#fff' : inputColor
+              }}
+            >
+              <Users size={16} /> Znajomi
             </button>
             <button
               onClick={() => setActiveTab('leaderboard')}
@@ -152,7 +225,6 @@ function App() {
           </nav>
         </div>
 
-        {/* Przyciski dostępności (Tryb Jasny/Ciemny + Daltoniści) + Statystyki */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={() => setDarkMode(!darkMode)}
@@ -180,6 +252,14 @@ function App() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: cardBg, padding: '6px 12px', borderRadius: '8px', border: `1px solid ${borderColor}`, flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 'bold' }}>👤 {currentUser.username}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ef4444', fontWeight: 'bold' }}
+              title="Życia (regeneracja: +1 co 30 min)">
+              <Heart size={18} fill={currentUser.lives > 0 ? '#ef4444' : 'none'} /> {currentUser.lives}/5 {currentUser.lives < 5 && nextLifeTimer && (
+                <span style={{ fontSize: '12px', color: mutedText, fontWeight: 'normal' }}>
+                  ({nextLifeTimer})
+                </span>
+              )}
+            </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: darkMode ? '#fbbf24' : '#d97706', fontWeight: 'bold' }}>
               <Award size={18} /> {currentUser.score} pkt
             </span>
@@ -197,117 +277,215 @@ function App() {
         </div>
       </header>
 
-      {activeTab === 'openings' ? (
-        <>
-          {/* Pasek filtrów */}
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-            <input
-              type="text"
-              placeholder="Szukaj debiutu..."
-              value={searchName}
-              onChange={(e) => setSearchName(e.target.value)}
-              style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
-            />
-            <input
-              type="text"
-              placeholder="Szukaj wariantu..."
-              value={searchVariant}
-              onChange={(e) => setSearchVariant(e.target.value)}
-              style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
-            />
-            <select
-              value={firstMoveFilter}
-              onChange={(e) => setFirstMoveFilter(e.target.value)}
-              style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
-            >
-              <option value="">Wszystkie ruchy</option>
-              <option value="e4">1. e4</option>
-              <option value="d4">1. d4</option>
-              <option value="c4">1. c4</option>
-            </select>
-            <select
-              value={difficultyFilter}
-              onChange={(e) => setDifficultyFilter(e.target.value)}
-              style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
-            >
-              <option value="">Wszystkie poziomy</option>
-              <option value="BEGINNER">BEGINNER (Łatwy)</option>
-              <option value="INTERMEDIATE">INTERMEDIATE (Średni)</option>
-              <option value="ADVANCED">ADVANCED (Trudny)</option>
-            </select>
+      {/* Baner z powiadomieniami o zaczepkach */}
+      {pokes.length > 0 && (
+        <div style={{
+          background: '#7c2d12', border: '1px solid #ea580c', color: '#fff',
+          padding: '12px 16px', borderRadius: '8px', marginBottom: '20px',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px' }}>
+            <BellRing size={18} />
+            <span>{pokes[0].message} {pokes.length > 1 ? `(+${pokes.length - 1} więcej)` : ''}</span>
           </div>
+          <button
+            onClick={async () => {
+              await socialService.markPokesAsRead(currentUser.id);
+              setPokes([]);
+            }}
+            style={{ background: '#ea580c', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            OK, zrozumiałem
+          </button>
+        </div>
+      )}
 
-          {/* Responsywny układ */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'start' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {openings.length === 0 && (
-                <p style={{ color: mutedText }}>Brak wariantów spełniających kryteria filtrowania.</p>
-              )}
+      {(activeTab === 'theory' || activeTab === 'training') && (
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            placeholder="Szukaj debiutu..."
+            value={searchName}
+            onChange={(e) => setSearchName(e.target.value)}
+            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+          />
+          <input
+            type="text"
+            placeholder="Szukaj wariantu..."
+            value={searchVariant}
+            onChange={(e) => setSearchVariant(e.target.value)}
+            style={{ padding: '8px 12px', fontSize: '15px', flex: '1 1 180px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+          />
+          <select
+            value={firstMoveFilter}
+            onChange={(e) => setFirstMoveFilter(e.target.value)}
+            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+          >
+            <option value="">Wszystkie ruchy</option>
+            <option value="e4">1. e4</option>
+            <option value="d4">1. d4</option>
+            <option value="c4">1. c4</option>
+          </select>
+          <select
+            value={difficultyFilter}
+            onChange={(e) => setDifficultyFilter(e.target.value)}
+            style={{ padding: '8px 12px', fontSize: '15px', borderRadius: '6px', border: `1px solid ${borderColor}`, background: inputBg, color: inputColor }}
+          >
+            <option value="">Wszystkie poziomy</option>
+            <option value="BEGINNER">BEGINNER (Łatwy)</option>
+            <option value="INTERMEDIATE">INTERMEDIATE (Średni)</option>
+            <option value="ADVANCED">ADVANCED (Trudny)</option>
+          </select>
+        </div>
+      )}
 
-              {openings.map((opening) => (
-                <div key={opening.id} style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '16px' }}>
-                  {/* Nazwa debiutu + mała plakietka ECO bezpośrednio obok nazwy */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 style={{ margin: 0, fontSize: '20px' }}>{opening.name}</h2>
-                    <span
-                      style={{
-                        background: darkMode ? '#3f3f46' : '#e2e8f0',
-                        color: darkMode ? '#f4f4f5' : '#1e293b',
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        fontWeight: 'bold',
-                        fontSize: '11px',
-                        letterSpacing: '0.5px',
-                      }}
-                    >
-                      {opening.ecoCode}
-                    </span>
-                  </div>
-                  <p style={{ color: mutedText, fontSize: '14px', lineHeight: 1.5, marginTop: '8px' }}>{opening.description}</p>
+      {activeTab === 'theory' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {openings.map((opening) => (
+              <div key={opening.id} style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0, fontSize: '20px' }}>{opening.name}</h2>
+                  <span style={{ background: darkMode ? '#3f3f46' : '#e2e8f0', color: darkMode ? '#f4f4f5' : '#1e293b', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
+                    {opening.ecoCode}
+                  </span>
+                </div>
+                <p style={{ color: mutedText, fontSize: '14px', lineHeight: 1.5, marginTop: '6px' }}>{opening.description}</p>
 
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
-                    {opening.variants.map((variant) => (
-                      <button
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
+                  {opening.variants.map((variant) => {
+                    const isSelected = selectedVariant?.id === variant.id;
+                    return (
+                      <div
                         key={variant.id}
                         onClick={() => setSelectedVariant(variant)}
                         style={{
-                          padding: '6px 12px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '10px',
+                          borderRadius: '8px',
                           cursor: 'pointer',
-                          background: selectedVariant?.id === variant.id ? '#2563eb' : (darkMode ? '#3f3f46' : '#f1f5f9'),
-                          color: selectedVariant?.id === variant.id ? '#fff' : inputColor,
-                          fontWeight: 500,
-                          border: `1px solid ${borderColor}`,
-                          borderRadius: '6px',
-                          fontSize: '13px'
+                          border: isSelected ? '2px solid #2563eb' : `1px solid ${borderColor}`,
+                          background: isSelected ? (darkMode ? '#1e3a8a33' : '#eff6ff') : (darkMode ? '#18181b' : '#f8fafc'),
                         }}
                       >
-                        {variant.variantName}
-                      </button>
-                    ))}
-                  </div>
+                        <MiniBoardPreview
+                          pgnMoves={variant.pgnMoves}
+                          startingFen={variant.startingFen}
+                          orientation={opening.playerColor}
+                          colorBlindMode={colorBlindMode}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{variant.variantName}</div>
+                          <div style={{ fontSize: '12px', color: mutedText, marginTop: '4px' }}>
+                            Poziom: {variant.difficulty} • Kliknij, aby zobaczyć analizę
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-
-            <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px' }}>
-              {selectedVariant ? (
-                <OpeningBoard
-                  variant={selectedVariant}
-                  orientation={
-                    openings.find((o) => o.variants.some((v) => v.id === selectedVariant.id))
-                      ?.playerColor || 'white'
-                  }
-                  onTrainingCompleted={handleTrainingCompleted}
-                  colorBlindMode={colorBlindMode}
-                  darkMode={darkMode}
-                />
-              ) : (
-                <p style={{ color: mutedText }}>Wybierz wariant z listy, aby rozpocząć.</p>
-              )}
-            </div>
+              </div>
+            ))}
           </div>
-        </>
-      ) : (
+
+          <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px' }}>
+            {selectedVariant ? (
+              <OpeningBoard
+                variant={selectedVariant}
+                orientation={selectedOrientation}
+                mode="study"
+                colorBlindMode={colorBlindMode}
+                darkMode={darkMode}
+              />
+            ) : (
+              <p style={{ color: mutedText }}>Wybierz wariant z listy po lewej stronie, aby zobaczyć analizę.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'training' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h2 style={{ margin: '0 0 8px 0', fontSize: '18px' }}>🎯 Wybierz zadanie (max 3 punktowane/dzień):</h2>
+            {openings.map((opening) =>
+              opening.variants.map((variant) => {
+                const isSelected = selectedVariant?.id === variant.id;
+                const points = variant.difficulty === 'ADVANCED' ? 30 : variant.difficulty === 'INTERMEDIATE' ? 20 : 10;
+                const doneToday = todayCompletions[variant.id] || 0;
+                const limitReached = doneToday >= 3;
+                return (
+                  <button
+                    key={variant.id}
+                    onClick={() => setSelectedVariant(variant)}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '12px 16px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      border: isSelected ? `2px solid ${colorBlindMode ? '#0284c7' : '#16a34a'}` : `1px solid ${borderColor}`,
+                      background: isSelected ? (darkMode ? '#14532d44' : '#f0fdf4') : cardBg,
+                      color: inputColor,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{variant.variantName}</div>
+                      <div style={{ fontSize: '12px', color: mutedText, marginTop: '2px' }}>
+                        {opening.name} ({opening.ecoCode}) • {variant.difficulty}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: 'bold', color: limitReached ? mutedText : (darkMode ? '#fbbf24' : '#d97706'), fontSize: '14px' }}>
+                        {limitReached ? '0 pkt (limit)' : `+${points} pkt`}
+                      </div>
+                      <div style={{ fontSize: '11px', color: limitReached ? '#ef4444' : mutedText }}>
+                        Dziś: {doneToday}/3
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '20px' }}>
+            {selectedVariant ? (
+              <OpeningBoard
+                variant={selectedVariant}
+                orientation={selectedOrientation}
+                mode="train"
+                lives={currentUser.lives}
+                dailyCount={todayCompletions[selectedVariant.id] || 0}
+                onTrainingCompleted={handleTrainingCompleted}
+                onMistake={handleMistake}
+                colorBlindMode={colorBlindMode}
+                darkMode={darkMode}
+              />
+            ) : (
+              <p style={{ color: mutedText }}>Wybierz zadanie z listy po lewej stronie, aby rozpocząć trening.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'friends' && (
+        <FriendsTab
+          currentUser={currentUser}
+          darkMode={darkMode}
+          cardBg={cardBg}
+          borderColor={borderColor}
+          mutedText={mutedText}
+          inputBg={inputBg}
+          inputColor={inputColor}
+        />
+      )}
+
+      {activeTab === 'leaderboard' && (
         <div style={{ border: `1px solid ${borderColor}`, background: cardBg, borderRadius: '8px', padding: '24px', maxWidth: '700px', margin: '0 auto', overflowX: 'auto' }}>
           <h2 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Trophy color="#fbbf24" /> Ranking Graczy

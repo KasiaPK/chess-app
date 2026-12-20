@@ -27,6 +27,9 @@ public class OpeningVariant {
     @Column(nullable = false)
     private String startingFen;
 
+    @Column(columnDefinition = "TEXT")
+    private String analysis;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "opening_id", nullable = false)
     @JsonIgnore

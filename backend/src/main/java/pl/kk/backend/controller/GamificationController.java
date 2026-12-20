@@ -6,6 +6,7 @@ import pl.kk.backend.entity.User;
 import pl.kk.backend.service.GamificationService;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/gamification")
@@ -31,5 +32,15 @@ public class GamificationController {
             @RequestParam Long variantId
     ) {
         return gamificationService.completeVariantTraining(userId, variantId);
+    }
+
+    @PostMapping("/lose-life")
+    public User loseLife(@RequestParam Long userId) {
+        return gamificationService.loseLife(userId);
+    }
+
+    @GetMapping("/today-completions/{userId}")
+    public Map<Long, Long> getTodayCompletions(@PathVariable Long userId) {
+        return gamificationService.getTodayCompletions(userId);
     }
 }

@@ -4,6 +4,7 @@ export interface OpeningVariant {
   difficulty: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
   pgnMoves: string;
   startingFen: string;
+  analysis?: string;
 }
 
 export interface Opening {
@@ -23,4 +24,6 @@ export interface UserProfile {
   score: number;
   dailyStreak: number;
   lastActiveDate: string | null;
+  lives: number;
+  lastLifeLostAt: string | null;
 }
