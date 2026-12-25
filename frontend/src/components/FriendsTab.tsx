@@ -27,7 +27,7 @@ export const FriendsTab = ({
   const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
   const [pokeMessage, setPokeMessage] = useState<string | null>(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Date().toLocaleDateString('sv-SE');
 
   const loadFriends = async () => {
     try {
